@@ -1,0 +1,39 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find project (zip ho to khud unzip karo)
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            for z in *.zip; do
+              if [ -f "$z" ]; then unzip -q -o "$z" -d _unzipped; fi
+            done
+          fi
+          S=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)
+          echo "Project file: $S"
+          echo "PROJECT_DIR=$(dirname "$S")" >> $GITHUB_ENV
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WidgetStore-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
